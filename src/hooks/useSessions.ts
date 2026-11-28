@@ -1,15 +1,26 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { v4 as uuidv4 } from 'uuid'
 import { api, CLUB_ID } from '@/lib/api'
 import { db, sessionMemberId } from '@/lib/dexie'
 import { useOfflineQueue } from './useOfflineQueue'
 import type { Session, SessionWithDetails, StartSessionInput, StopSessionInput } from '@/types'
 
-export function useSessionHistory() {
+/**
+ * Uten datoer: de 200 siste turene. Med fra/til-dato (YYYY-MM-DD) henter serveren
+ * ALLE turer i perioden, så eldre turer (f.eks. importert papirprotokoll) også vises.
+ */
+export function useSessionHistory(range: { from?: string; to?: string } = {}) {
+  const from = range.from || ''
+  const to = range.to || ''
+  const params = new URLSearchParams()
+  if (from) params.set('from', from)
+  if (to) params.set('to', to)
+  const qs = params.toString()
   return useQuery({
-    queryKey: ['sessions', CLUB_ID, 'history'],
-    queryFn: () => api.get<SessionWithDetails[]>('/sessions/history'),
+    queryKey: ['sessions', CLUB_ID, 'history', from, to],
+    queryFn: () => api.get<SessionWithDetails[]>(`/sessions/history${qs ? `?${qs}` : ''}`),
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   })
 }
 

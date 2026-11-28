@@ -123,12 +123,13 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export function LogbookAdmin() {
-  const { data: sessions = [], isLoading } = useSessionHistory()
-  const deleteSession = useDeleteSession()
-  const { toast } = useToast()
   const [search, setSearch] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  // Med datofilter henter serveren alle turer i perioden; uten filter de 200 siste.
+  const { data: sessions = [], isLoading } = useSessionHistory({ from: fromDate, to: toDate })
+  const deleteSession = useDeleteSession()
+  const { toast } = useToast()
   const [selected, setSelected] = useState<SessionWithDetails | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<SessionWithDetails | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -160,8 +161,8 @@ export function LogbookAdmin() {
 
   const filtered = sessions.filter(matches)
 
-  // Visningen viser de siste 200; eksporten henter ALLE turer fra serveren
-  // og bruker de samme filtrene.
+  // Visningen viser de siste 200 (eller alle i valgt periode); eksporten henter
+  // ALLE turer fra serveren og bruker de samme filtrene.
   async function handleExport() {
     setExporting(true)
     try {
