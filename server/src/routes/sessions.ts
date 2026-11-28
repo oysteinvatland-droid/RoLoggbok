@@ -24,13 +24,32 @@ const stopSchema = z.object({
   boat_id: z.string().uuid(),
 })
 
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const historyQuerySchema = z.object({
+  from: isoDate.optional().or(z.literal('').transform(() => undefined)),
+  to: isoDate.optional().or(z.literal('').transform(() => undefined)),
+})
+
 export async function sessionRoutes(app: FastifyInstance) {
-  app.get('/sessions/history', { preHandler: requireAuth }, async () => {
+  // Uten datofilter: de 200 siste turene (rask lasting på kiosken).
+  // Med ?from=/?to= (YYYY-MM-DD, norsk tid): alle turer i perioden, uten grense.
+  app.get('/sessions/history', { preHandler: requireAuth }, async (req) => {
+    const { from, to } = historyQuerySchema.parse(req.query)
+    if (!from && !to) {
+      return query(
+        `${SESSION_DETAIL_SELECT}
+         where s.club_id = $1 and s.end_time is not null
+         order by s.start_time desc limit 200`,
+        [env.CLUB_ID],
+      )
+    }
     return query(
       `${SESSION_DETAIL_SELECT}
        where s.club_id = $1 and s.end_time is not null
-       order by s.start_time desc limit 200`,
-      [env.CLUB_ID],
+         and ($2::date is null or (s.start_time at time zone 'Europe/Oslo')::date >= $2::date)
+         and ($3::date is null or (s.start_time at time zone 'Europe/Oslo')::date <= $3::date)
+       order by s.start_time desc`,
+      [env.CLUB_ID, from ?? null, to ?? null],
     )
   })
 

@@ -42,7 +42,9 @@ export function DistancesAdmin() {
   const [viewMode, setViewMode] = useState<ViewMode>('rower')
   const [filterId, setFilterId] = useState<string>('all')
 
-  const { data: sessions = [], isLoading } = useSessionHistory()
+  // Hent alle turer i perioden fra serveren (ikke bare de 200 siste), ellers blir
+  // totalene feil når klubben har mange turer.
+  const { data: sessions = [], isLoading } = useSessionHistory({ from: fromDate, to: toDate })
 
   const inRange = useMemo(() => sessions.filter(s => {
     if (!s.end_time || s.distance_km == null) return false
